@@ -1,0 +1,115 @@
+body {
+  margin: 0;
+  background: #f6f7fb;
+  font-family: Arial;
+}
+
+.app {
+  max-width: 520px;
+  margin: 40px auto;
+  text-align: center;
+  padding: 20px;
+}
+
+h1 {
+  margin-bottom: 15px;
+}
+
+/* Button */
+button {
+  padding: 10px 12px;
+  border: none;
+  background: black;
+  color: white;
+  border-radius: 8px;
+  cursor: pointer;
+  margin: 5px;
+}
+
+button:hover {
+  opacity: 0.8;
+}
+
+/* Dashboard */
+.dashboard {
+  display: flex;
+  gap: 10px;
+  margin: 15px 0;
+}
+
+.box {
+  flex: 1;
+  background: white;
+  border: 1px solid #eee;
+  border-radius: 10px;
+  padding: 10px;
+}
+
+/* Inputs */
+input,
+select {
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  margin: 5px 0;
+  width: 100%;
+}
+
+/* Form */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* List */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid #eee;
+  border-radius: 10px;
+  background: white;
+  transition: 0.2s;
+}
+
+.card:hover {
+  transform: scale(1.02);
+}
+
+.cat {
+  font-size: 12px;
+  color: gray;
+  margin: 0;
+}
+
+.empty {
+  color: gray;
+}
+
+/* Alerts */
+.warning {
+  background: #ffe5e5;
+  color: #b00020;
+  padding: 10px;
+  border-radius: 10px;
+  margin: 10px 0;
+  font-weight: bold;
+}
+
+.tip {
+  background: #e6f7ff;
+  color: #005b99;
+  padding: 10px;
+  border-radius: 10px;
+  margin: 10px 0;
+  text-align: left;
+}
