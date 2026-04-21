@@ -1,33 +1,48 @@
-require("dotenv").config();
+import dotenv from "dotenv";
+dotenv.config();
 
-const express = require("express");
-const cors = require("cors");
-const mongoose = require("mongoose");
-const bcrypt = require("bcrypt");
-const jwt = require("jsonwebtoken");
-const Stripe = require("stripe");
+import express from "express";
+import cors from "cors";
+import mongoose from "mongoose";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import Stripe from "stripe";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
 // =====================
-// 🌍 Middleware
+// 🌍 Middleware (FIXED FOR PROD)
 // =====================
-app.use(cors());
 app.use(express.json());
 
+app.use(
+  cors({
+    origin: process.env.CLIENT_URL,
+    credentials: true,
+  })
+);
+
 // =====================
-// 🔗 MongoDB Connection
+// 🔗 MongoDB (STABLE CONNECTION)
 // =====================
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log("🔥 MongoDB Connected"))
-  .catch((err) => console.log("DB Error:", err));
+const connectDB = async () => {
+  try {
+    await mongoose.connect(process.env.MONGO_URI);
+    console.log("🔥 MongoDB Connected");
+  } catch (err) {
+    console.log("❌ MongoDB Error:", err.message);
+    setTimeout(connectDB, 5000);
+  }
+};
+
+connectDB();
 
 // =====================
 // 👤 User Schema
 // =====================
 const userSchema = new mongoose.Schema({
-  email: String,
+  email: { type: String, unique: true },
   password: String,
   isPremium: { type: Boolean, default: false },
   stripeCustomerId: String,
@@ -39,7 +54,7 @@ const User = mongoose.model("User", userSchema);
 // 🔐 JWT Middleware
 // =====================
 const auth = (req, res, next) => {
-  const token = req.headers.authorization;
+  const token = req.headers.authorization?.split(" ")[1];
 
   if (!token) return res.status(401).json({ error: "No token" });
 
@@ -59,15 +74,15 @@ app.post("/register", async (req, res) => {
   try {
     const { email, password } = req.body;
 
+    const exists = await User.findOne({ email });
+    if (exists) return res.status(400).json({ error: "User exists" });
+
     const hashed = await bcrypt.hash(password, 10);
 
-    const user = await User.create({
-      email,
-      password: hashed,
-    });
+    const user = await User.create({ email, password: hashed });
 
-    res.json(user);
-  } catch (err) {
+    res.json({ success: true, user });
+  } catch {
     res.status(500).json({ error: "Register failed" });
   }
 });
@@ -91,18 +106,29 @@ app.post("/login", async (req, res) => {
       { expiresIn: "7d" }
     );
 
-    res.json({ token, user });
-  } catch (err) {
+    res.json({
+      token,
+      user: {
+        id: user._id,
+        email: user.email,
+        isPremium: user.isPremium,
+      },
+    });
+  } catch {
     res.status(500).json({ error: "Login failed" });
   }
 });
 
 // =====================
-// 👤 GET USER
+// 👤 PROFILE
 // =====================
 app.get("/me", auth, async (req, res) => {
-  const user = await User.findById(req.userId);
-  res.json(user);
+  try {
+    const user = await User.findById(req.userId).select("-password");
+    res.json(user);
+  } catch {
+    res.status(500).json({ error: "Profile error" });
+  }
 });
 
 // =====================
@@ -110,14 +136,15 @@ app.get("/me", auth, async (req, res) => {
 // =====================
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
-// Create checkout session (Subscription)
 app.post("/create-checkout-session", auth, async (req, res) => {
   try {
     const user = await User.findById(req.userId);
 
     const session = await stripe.checkout.sessions.create({
-      payment_method_types: ["card"],
       mode: "subscription",
+      payment_method_types: ["card"],
+      customer_email: user.email,
+
       line_items: [
         {
           price_data: {
@@ -125,28 +152,28 @@ app.post("/create-checkout-session", auth, async (req, res) => {
             product_data: {
               name: "Subscription Tracker Pro",
             },
+            unit_amount: 500,
             recurring: {
               interval: "month",
             },
-            unit_amount: 300,
           },
           quantity: 1,
         },
       ],
-      success_url: `${process.env.CLIENT_URL}/success?session_id={CHECKOUT_SESSION_ID}`,
+
+      success_url: `${process.env.CLIENT_URL}/success`,
       cancel_url: `${process.env.CLIENT_URL}/cancel`,
-      customer_email: user.email,
     });
 
     res.json({ url: session.url });
   } catch (err) {
-    console.log("Stripe error:", err.message);
-    res.status(500).json({ error: "Checkout failed" });
+    console.log(err);
+    res.status(500).json({ error: "Stripe failed" });
   }
 });
 
 // =====================
-// 🔐 VERIFY PAYMENT (REAL SAAS LOGIC)
+// 🔐 UPGRADE USER
 // =====================
 app.post("/upgrade", auth, async (req, res) => {
   try {
@@ -155,7 +182,7 @@ app.post("/upgrade", auth, async (req, res) => {
     });
 
     res.json({ success: true });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: "Upgrade failed" });
   }
 });
@@ -168,8 +195,8 @@ app.get("/", (req, res) => {
 });
 
 // =====================
-// 🚀 START SERVER
+// 🚀 START SERVER (IMPORTANT FOR RAILWAY)
 // =====================
-app.listen(PORT, () => {
-  console.log(`🔥 SaaS running on port ${PORT}`);
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`🔥 Server running on port ${PORT}`);
 });
